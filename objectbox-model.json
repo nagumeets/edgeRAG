@@ -1,0 +1,62 @@
+{
+  "_note1": "KEEP THIS FILE! Check it into a version control system (VCS) like git.",
+  "_note2": "ObjectBox manages crucial IDs for your object model. See docs for details.",
+  "_note3": "If you have VCS merge conflicts, you must resolve them according to ObjectBox docs.",
+  "modelVersionParserMinimum": 5,
+  "entities": [
+    {
+      "id": "1:4635848338215206550",
+      "name": "TempleChunk",
+      "lastPropertyId": "7:6195457503631958650",
+      "properties": [
+        {
+          "id": "1:549819422760062723",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:86402868801451715",
+          "name": "chunkId",
+          "type": 6
+        },
+        {
+          "id": "3:6531706713852424553",
+          "name": "sourceType",
+          "type": 9
+        },
+        {
+          "id": "4:5210704721624442469",
+          "name": "source",
+          "type": 9
+        },
+        {
+          "id": "5:5295746232673995815",
+          "name": "page",
+          "type": 6
+        },
+        {
+          "id": "6:3555661434990988770",
+          "name": "text",
+          "type": 9
+        },
+        {
+          "id": "7:6195457503631958650",
+          "name": "embedding",
+          "type": 28,
+          "flags": 8,
+          "indexId": "1:7906022295718657039"
+        }
+      ]
+    }
+  ],
+  "lastEntityId": "1:4635848338215206550",
+  "lastIndexId": "1:7906022295718657039",
+  "lastRelationId": "0:0",
+  "modelVersion": 5,
+  "version": 1,
+  "retiredEntityUids": [],
+  "retiredIndexUids": [],
+  "retiredPropertyUids": [],
+  "retiredRelationUids": []
+}
