@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # edgeRAG
 
 A Python proof of concept for preparing a portable knowledge base and testing local semantic retrieval before deploying it to an Android edge device. The demonstration corpus covers the Brihadeeswarar Temple (Thanjavur) and related Chola temples. The Windows laptop represents an OEM knowledge-base preparation environment.
@@ -155,3 +156,6 @@ Share `output/temple_knowledge_base.json` with the Android developer. The Androi
 ## Repository hygiene
 
 Keep `objectbox-model.json` under version control. Consider ignoring virtual environments, `__pycache__/`, local database files and generated outputs unless deliberately publishing reproducible sample artifacts. Review source-document redistribution rights before publishing the corpus or its extracted text. No project license was visible in the reviewed repository root; establish one before distributing the code.
+=======
+# edgeRAG
+>>>>>>> c745c2cde2b74859cf9f5198c2e2a22b59df16d3
