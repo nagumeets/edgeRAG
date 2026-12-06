@@ -2,7 +2,7 @@
 
 ## 1. Purpose and scope
 
-edgeRAG separates knowledge preparation from local retrieval. A Windows Python application simulates the OEM development environment, building a portable knowledge base from temple PDFs and websites. A second Python entry point tests the retrieval path using an embedded ObjectBox database. Android is the intended next deployment target, not a currently implemented component.
+edgeRAG separates knowledge preparation from local retrieval and answer generation. A Windows Python application simulates the OEM development environment, building a portable knowledge base from temple PDFs and websites. A second Python entry point retrieves relevant excerpts from an embedded ObjectBox database and sends them to a local LLM through Ollama. Android deployment is planned.
 
 | Capability | Status in repository |
 |---|---|
@@ -10,7 +10,8 @@ edgeRAG separates knowledge preparation from local retrieval. A Windows Python a
 | Token-aware chunking and local embeddings | Implemented |
 | JSON export and validation | Implemented |
 | ObjectBox similarity search demonstration | Implemented |
-| ONNX export, Android integration, LLM generation | Planned |
+| Local answer generation through Ollama on Windows | Implemented |
+| ONNX export and Android integration | Planned |
 
 Implementation status describes source code presence, not independently verified execution.
 
@@ -31,12 +32,15 @@ flowchart TB
         E --> J[temple_knowledge_base.json]
         J --> V[validator.py]
     end
-    subgraph Test[Windows retrieval test]
+    subgraph Test[Windows retrieval and generation test]
         J --> I[JSON importer]
         I --> O[(ObjectBox / HNSW)]
-        Q[Hardcoded question] --> S[MiniLM query encoder]
+        Q[Question] --> S[MiniLM query encoder]
         S --> O
         O --> R[Ranked text chunks and distances]
+        Q --> L[Qwen3 1.7B via Ollama]
+        R --> L
+        L --> T[Terminal answer]
     end
     J -. future deployment .-> A[Android application]
 ```
@@ -52,7 +56,7 @@ The JSON file is the boundary between ingestion and retrieval. The preparation p
 | `chunk_documents.py` | `documents.json` | Splits each section independently and writes `chunks.json`. |
 | `generate_embeddings.py` | `chunks.json` | Encodes chunk text, attaches vectors and writes final knowledge base. |
 | `validator.py` | Default knowledge-base path | Checks count, dimensions, finite values and normalization. |
-| `test_similarity_search.py` | Default knowledge-base path, hardcoded question | Imports records, embeds question, searches ObjectBox and prints results. |
+| `test_similarity_search.py` | Default knowledge-base path, optional question and `--llm-model` | Imports records, embeds the question, retrieves ranked excerpts and prints the excerpts and Ollama answer. |
 | `objectbox-model.json` | ObjectBox schema metadata | Preserves stable entity/property/index IDs across schema evolution. |
 
 ## 4. Ingestion pipeline
@@ -131,7 +135,7 @@ Illustrative JSON structure (vector abbreviated; not an importable file):
 
 Raw Float32 vector storage is `N × 384 × 4` bytes. For the reported 74-chunk sample, this is 113,664 bytes (111 KiB), excluding JSON overhead, text, metadata and index storage. The count is illustrative and varies with inputs.
 
-## 6. ObjectBox retrieval architecture
+## 6. Local retrieval and answer generation
 
 ### 6.1 Entity mapping
 
@@ -167,6 +171,12 @@ sequenceDiagram
 
 The importer checks each vector length before clearing the entity. It does not check finite values or norms itself; run `validator.py` first. The test rebuilds the entity contents on every run, and is intended only for a disposable store. The HNSW index supports approximate nearest-neighbor retrieval. Cosine distance measures angular separation; lower is closer, and a distance is not a confidence probability.
 
+### 6.3 Local generation
+
+After printing the ranked results and closing the ObjectBox store, the script sends the question and up to five numbered excerpts to Ollama with a non-streaming `POST` to `http://127.0.0.1:11434/api/chat`. Each excerpt includes the source, page when available, and text. The prompt asks the model to answer from the excerpts, cite their numbers, and say when the excerpts provide insufficient information. The script prints the returned `message.content`. If retrieval returns no excerpts, the script skips generation.
+
+The default generation model is `qwen3:1.7b`. The [README](README.md) covers model setup and running the script.
+
 ## 7. Proposed Android deployment
 
 ```mermaid
@@ -190,7 +200,7 @@ flowchart LR
 
 Android should build its own database from JSON rather than assuming the Windows database files are portable. The embedding implementation must match the original model revision, tokenization, truncation, attention-mask-aware mean pooling and L2 normalization. ONNX export may expose token-level outputs; pooling and normalization must be included or implemented separately. Validate query vectors and retrieval ranking against the Python baseline before deployment.
 
-The proposed Android app can retrieve locally once model and data are installed. Network-free generation additionally requires a suitable on-device LLM. No Android code, ONNX export workflow, OTA delivery or LLM integration is present in the reviewed Python repository.
+The proposed Android app can retrieve locally once the embedding model and knowledge base are installed. Offline answer generation on Android requires an on-device LLM runtime. Android code, ONNX export and OTA delivery remain planned.
 
 ## 8. Quality, security and evolution
 

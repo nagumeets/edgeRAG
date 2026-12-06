@@ -1,7 +1,6 @@
-<<<<<<< HEAD
 # edgeRAG
 
-A Python proof of concept for preparing a portable knowledge base and testing local semantic retrieval before deploying it to an Android edge device. The demonstration corpus covers the Brihadeeswarar Temple (Thanjavur) and related Chola temples. The Windows laptop represents an OEM knowledge-base preparation environment.
+A Python proof of concept for preparing a portable knowledge base and testing local semantic retrieval and answer generation on Windows. The demonstration corpus covers the Brihadeeswarar Temple (Thanjavur) and related Chola temples. The Windows laptop represents an OEM knowledge-base preparation environment for a planned Android deployment.
 
 ## Features
 
@@ -12,7 +11,7 @@ A Python proof of concept for preparing a portable knowledge base and testing lo
 - Validate embedding dimensions, finite values and unit norms.
 - Import precomputed embeddings into embedded ObjectBox and retrieve the five nearest chunks using cosine distance.
 
-This is the retrieval portion of Edge RAG; it does not yet generate answers with an LLM or run on Android.
+- Generate an answer locally with Qwen3 1.7B through Ollama and print it below the ranked search results.
 
 ## Architecture at a glance
 
@@ -23,9 +22,12 @@ flowchart LR
     C --> D[MiniLM embeddings]
     D --> E[Knowledge base JSON]
     E --> F[ObjectBox]
-    Q[Hardcoded question] --> G[MiniLM query embedding]
+    Q[Question] --> G[MiniLM query embedding]
     G --> F
     F --> H[Top five chunks]
+    Q --> L[Qwen3 1.7B via Ollama]
+    H --> L
+    L --> A[Terminal answer]
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the detailed design and Android handover contract.
@@ -41,6 +43,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the detailed design and Android hando
 | Embeddings | Sentence Transformers, `sentence-transformers/all-MiniLM-L6-v2`, PyTorch |
 | Vector database | ObjectBox 5.0.0 (pinned in requirements) |
 | Index / distance | HNSW / cosine |
+| Local answer generation | Ollama, `qwen3:1.7b` |
 | Exchange format | UTF-8 JSON |
 
 ## Project structure
@@ -54,7 +57,7 @@ edgeRAG/
 ├── chunk_documents.py          # Token-aware splitting
 ├── generate_embeddings.py      # Local embedding generation
 ├── validator.py                # JSON integrity checks
-├── test_similarity_search.py   # ObjectBox retrieval demonstration
+├── test_similarity_search.py   # ObjectBox retrieval and local answer generation
 ├── requirements.txt            # Pinned Python dependencies
 ├── objectbox-model.json        # Persistent ObjectBox schema metadata
 ├── objectbox_db/               # Local database files
@@ -72,7 +75,6 @@ Install a 64-bit Python version compatible with the pinned dependencies and Git.
 
 ```powershell
 git clone https://github.com/nagumeets/edgeRAG.git
-cd edgeRAG
 cd edgeRAG
 uv init
 uv add -r requirements.txt
@@ -116,23 +118,31 @@ python validator.py
 
 The validator checks that the number of chunks matches the declared count, vector lengths match the declared dimensions, values are finite, and L2 norms differ from 1 by less than 0.001. Run without Python's `-O` flag so assertions remain active.
 
-### 4. Test local similarity search
+### 4. Set up Qwen3 1.7B in Ollama
+
+Install [Ollama for Windows](https://ollama.com/download/windows) and open it. In PowerShell, download the model and start an interactive session to verify it works.
+
+```powershell
+ollama pull qwen3:1.7b
+ollama run qwen3:1.7b
+```
+
+Type a question at the Ollama prompt to try the model. Enter `/bye` to return to PowerShell and leave the Ollama app running for the Python script.
+
+### 5. Test similarity search and local answer generation
 
 ```powershell
 python test_similarity_search.py
+python test_similarity_search.py "Who built the Thanjavur Big Temple?"
 ```
 
 The script loads the existing JSON, checks model name and vector dimensions, clears the existing `TempleChunk` test records, imports the chunks, and searches using the same embedding model. **Use a disposable test database: every execution removes existing records in this entity.**
 
-The current hardcoded question is:
+The default question is “Which deity is worshipped in the temple?” The script uses `qwen3:1.7b` by default. Pass `--llm-model` followed by another installed model tag to select a different model.
 
-```python
-question = "Which deity is worshipped in the temple?"
-```
+The console displays the ranked chunks with their sources, pages, cosine distances and text. The script sends the question and numbered excerpts to Ollama at `http://127.0.0.1:11434/api/chat`. It asks for an answer based on the excerpts with citations such as `[1]` and prints the answer below the search results. Compare the citations with the displayed excerpts when checking an answer.
 
-Change `question` inside `main()` in `test_similarity_search.py` to test other queries. The console displays the question, query vector dimensions, record count, rank, chunk ID, source, page, cosine distance and retrieved text. Lower distance means closer vector direction. Results depend on the corpus; a top-five match is not proof of factual correctness.
-
-Once the model is cached and the knowledge base is available, retrieval can run locally without fetching websites or calling a cloud LLM.
+Once the models are downloaded and the knowledge base is available, retrieval and generation run locally.
 
 ## Android handover (planned)
 
@@ -142,8 +152,9 @@ Share `output/temple_knowledge_base.json` with the Android developer. The Androi
 
 - PDF extraction assumes two equal-width columns and excludes the bottom 60 PDF points. Single-column layouts or scanned PDFs may need different extraction or OCR.
 - Web extraction fetches individual HTML pages; it does not crawl sites or execute JavaScript. HTTP errors stop the pipeline.
-- The current model is primarily English-oriented. Evaluate a multilingual model before supporting Tamil queries; changing models requires regenerating all document embeddings.
-- The scripts are a proof of concept, not a production ingestion service. The test script is a manual retrieval demonstration, not an automated relevance benchmark.
+- The MiniLM embedding model is primarily English-oriented. Evaluate a multilingual embedding model before supporting Tamil queries. Changing the embedding model requires regenerating all document embeddings.
+- The test script is a manual demonstration of retrieval and answer generation.
+- If the script cannot reach Ollama, open the Ollama app. If the model is unavailable, run `ollama pull qwen3:1.7b`.
 - If model loading fails, verify connectivity/cache and dependency compatibility. If ObjectBox reports schema problems, inspect `objectbox-model.json` and use a disposable test store rather than deleting schema metadata indiscriminately.
 
 ## Roadmap
@@ -151,8 +162,8 @@ Share `output/temple_knowledge_base.json` with the Android developer. The Androi
 1. Evaluate retrieval quality with a fixed set of questions and expected relevant chunks.
 2. Export and validate the embedding model for ONNX Runtime on Android.
 3. Implement Android JSON import and ObjectBox retrieval; compare results against Python.
-4. Add on-device LLM generation, source attribution and knowledge-base update/version management.
+4. Add on-device LLM generation and source attribution on Android, along with knowledge-base versioning and updates.
 
 ## Repository hygiene
 
-Keep objectbox-model.json under version control. Consider ignoring virtual environments, __pycache__/, local database files and generated outputs unless deliberately publishing reproducible sample artifacts. Review source-document redistribution rights before publishing the corpus or its extracted text. No project license was visible in the reviewed repository root; establish one before distributing the code.
+Keep `objectbox-model.json` under version control. Consider ignoring virtual environments, `__pycache__/`, local database files and generated outputs unless deliberately publishing reproducible sample artifacts. Review source-document redistribution rights before publishing the corpus or its extracted text. No project license was visible in the reviewed repository root; establish one before distributing the code.
