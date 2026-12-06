@@ -229,3 +229,4 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 >>>>>>> c745c2cde2b74859cf9f5198c2e2a22b59df16d3
+.vscode/
